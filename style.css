@@ -146,3 +146,15 @@ input[type=number]{width:76px;display:inline-block;text-align:right;margin:0 8px
 }
 select{font:inherit;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--paper)}
 @media(min-width:700px){.wordline .word{min-width:125px}.sub{min-width:266px}}
+.table{overflow-x:auto;margin-block:12px;max-width:100%;border-radius:8px;border:1px solid var(--line)}
+table{border-collapse:collapse;min-width:100%;font-size:.84em;line-height:1.6}
+th,td{border:1px solid var(--line);text-align:center;padding:7px 6px;min-width:4.2em;white-space:normal;overflow-wrap:anywhere}
+th{background:var(--soft);font-weight:650}
+.content>section>div{min-width:0}
+aside .table{background:var(--paper)}
+@media(max-width:370px){.search input::placeholder{font-size:14px}}
+.word .term,.read,.sense>div,.translation>div{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.sub span:nth-child(3){white-space:nowrap}
+.original strong{font-weight:850}
+@media(max-width:699px){.word .term{font-size:clamp(19px,min(calc(var(--size) * 1.58),6.6vw),32px)}}
+@media(max-height:520px){.brand{height:45px}.nav{height:43px}.cardHead{position:relative;top:auto}#end{min-height:90vh}}

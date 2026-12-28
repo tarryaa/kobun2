@@ -92,6 +92,14 @@ function paragraph(text){
   return text.split('\n').filter(Boolean).map(line=>{
     const fig=line.match(/^\[図:([\w-]+):(.+)\]$/);
     if(fig && deck.assets[fig[1]])return '<img loading="lazy" src="'+deck.assets[fig[1]]+'" alt="'+esc(fig[2])+'">';
+    const table=line.match(/^\[表:(.+)\]$/);
+    if(table){
+      const rows=table[1].split('｜').map(row=>row.split('／'));
+      return '<div class="table"><table>'+rows.map((row,i)=>'<tr>'+row.map((cell,j)=>{
+        const tag=i&&j?'td':'th';
+        return '<'+tag+'>'+rich(cell)+'</'+tag+'>';
+      }).join('')+'</tr>').join('')+'</table></div>';
+    }
     const box=line.match(/^\[式:(.*)\]$/);
     return box?'<div class="formula">'+rich(box[1])+'</div>':'<p>'+rich(line)+'</p>';
   }).join('');
@@ -220,17 +228,19 @@ let frame=0,saveTimer;
 function scrollStudy(){
   frame=0;
   if(!nodes.length||$('#panel').open)return;
+  const before=current;
   updateProgress();
   if(freezeAt!==null&&Math.abs(scrollY-freezeAt)<26)return;
   freezeAt=null;
   if(!settings.all){
     const line=topH+(innerHeight-topH)*settings.threshold/100;
     // Only expand the leading unseen entry, after the learner has scrolled.
-    for(let i=current;i<list.length;i++){
+    for(let i=Math.min(before,current);i<list.length;i++){
       const el=nodes[i],box=el.getBoundingClientRect();
       if(box.top>line)break;
-      if(!opened.has(list[i].id)&&box.bottom>topH){
+      if(!opened.has(list[i].id)&&(box.bottom>topH || i===before&&current===before+1)){
         reveal(el,true);
+        updateProgress();
         break;
       }
     }
@@ -421,7 +431,7 @@ function validate(data){
   const ids=new Set();
   if(data.format!=='kobun-v1'||!Array.isArray(data.cards)||!data.cards.length||data.cards.length>3000)throw Error();
   for(const w of data.cards){
-    if(!str(w.id)||!/^[a-zA-Z0-9_-]{1,16}$/.test(w.id)||ids.has(w.id)||!w.title||
+    if(!str(w.id)||Object.hasOwn(Object.prototype,w.id)||!/^[a-zA-Z0-9_-]{1,16}$/.test(w.id)||ids.has(w.id)||!w.title||
       !['chapter','title','reading','pos','meanings','explanation','related'].every(k=>str(w[k]))||
       !Array.isArray(w.examples)||w.examples.some(e=>!['label','jp','source','translation','note'].every(k=>str(e[k]))))throw Error();
     ids.add(w.id);
