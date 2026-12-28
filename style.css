@@ -53,6 +53,7 @@ h1{font:bold 21px/1.4 var(--mincho);letter-spacing:.055em}
 #cards{padding-top:13px}
 article{margin:0 0 13px;border:1px solid var(--line);border-radius:16px;background:var(--paper);box-shadow:0 2px 3px #1c263004;padding:0 17px;overflow-wrap:anywhere}
 .cardHead{position:sticky;top:var(--top);z-index:1;margin:0 -16px;padding:10px 16px 12px;background:var(--paper);border-radius:16px}
+article:not(.open) .cardHead{position:relative;top:auto}
 .open .cardHead{border-radius:16px 16px 0 0;box-shadow:0 6px 5px -5px var(--paper)}.open .cardHead:after{position:absolute;content:"";bottom:-1px;left:16px;right:16px;height:1px;background:var(--line)}
 .wordline{margin-right:-10px;align-items:flex-start}
 .word{flex:1;text-align:left;flex-wrap:wrap;justify-content:flex-start;gap:4px 12px;margin-right:4px}

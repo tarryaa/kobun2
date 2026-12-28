@@ -191,7 +191,8 @@ function go(pos,hold=true){
   const el=nodes[current];
   if(el && pos?.id===el.dataset.id && pos.open)reveal(el,true);
   const y=el&&pos ? el.getBoundingClientRect().top+scrollY-topH-(pos.id===el.dataset.id?pos.offset:12):0;
-  window.scrollTo(0,Math.max(0,y));
+  // WebKit can truncate fractional offsets. Round once to match position().
+  window.scrollTo(0,Math.max(0,Math.round(y)));
   freezeAt=hold?scrollY:null;
   updateProgress();
 }
