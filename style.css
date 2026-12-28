@@ -86,7 +86,7 @@ mark{color:inherit;background:linear-gradient(transparent 50%,#ffad4299 50% 93%,
 .content img{display:block;margin:1em auto;width:100%;max-width:390px;border-radius:10px;aspect-ratio:var(--ratio, 5/3);object-fit:contain}
 .formula{border-radius:10px;background:var(--soft);padding:15px 8px;margin:.75em 0;font-size:.96em;text-align:center}
 .example+.example{border-top:1px dashed var(--line);margin-top:18px;padding-top:18px}
-.original{font:550 1.08em/1.92 var(--mincho)}
+.original{font:400 1.08em/1.92 var(--mincho)}
 .original .badge{vertical-align:.13em;margin-right:9px;font-family:sans-serif}
 rt{font-size:.58em}
 .source{display:inline-block;margin-left:8px;color:var(--gray);font:400 .75em/1.8 sans-serif}
@@ -107,7 +107,8 @@ h2{font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .primary,.activeBtn{background:var(--ink);color:var(--paper);border-color:var(--ink);border-radius:11px;padding:0 15px}
 .menu{display:flex;justify-content:flex-start;width:100%;text-align:left;font-size:16px;gap:12px;min-height:54px;overflow-wrap:anywhere}
 .menu+.menu,.option+.option{border-top:1px solid var(--line)}
-.menu span:last-child{font-size:13px;color:var(--gray);margin-left:auto}
+.menu span:last-child:not(.num){font-size:13px;color:var(--gray);margin-left:auto}
+.menu.selected svg{margin-left:auto}
 .menu.selected{font-weight:bold;background:var(--soft)}
 .option{display:flex;align-items:center;justify-content:space-between;min-height:51px;gap:10px;cursor:pointer}
 input[type=checkbox]{appearance:none;flex:none;display:block;width:45px;height:27px;border-radius:25px;background:#afb5bc;margin:0;padding:3px}
@@ -157,4 +158,20 @@ aside .table{background:var(--paper)}
 .sub span:nth-child(3){white-space:nowrap}
 .original strong{font-weight:850}
 @media(max-width:699px){.word .term{font-size:clamp(19px,min(calc(var(--size) * 1.58),6.6vw),32px)}}
+.variant{display:inline-block;max-width:100%}
+.read:empty{display:none}
+@media(max-width:699px){
+ .long .wordline{position:relative;margin-right:0}
+ .long .wordline .icon{position:absolute;top:0;right:-10px}
+ .long .wordline .star{right:30px}
+ .long .word{margin-right:0;gap:4px 9px}
+ .long .num{margin-block:9px;margin-right:calc(100% - 55px)}
+ .long .word .term{font-size:clamp(18px,min(calc(var(--size) * 1.48),5.95vw),29px);line-height:1.45}
+ .long .sub{margin-top:4px}
+}
+@media(max-width:419px){
+ .nav{gap:6px}.nav button{gap:4px}#progress{letter-spacing:0}
+ #reveal[aria-pressed=true] svg{display:none}
+}
+@media(max-height:690px){.long.cardHead{position:relative;top:auto}}
 @media(max-height:520px){.brand{height:45px}.nav{height:43px}.cardHead{position:relative;top:auto}#end{min-height:90vh}}

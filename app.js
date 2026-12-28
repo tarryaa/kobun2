@@ -123,8 +123,11 @@ function contents(w,rec={}){
 }
 function heading(w){
   const rec=record(w.id),n=errors(w.id).length;
-  return '<div class="cardHead"><div class="row wordline">'+
-    button('word','<span class="num">'+esc(w.id)+'</span><span class="term">'+rich(w.title)+'</span><span class="read">'+rich(w.reading)+'</span>','word','aria-expanded="false"')+
+  const long=clean(w.title).length>=7;
+  const term=long&&w.title.includes('・')&&!/[*{｜]/.test(w.title)
+    ?w.title.match(/[^・]+・?|・/gu).map(x=>'<span class="variant">'+esc(x)+'</span>').join(''):rich(w.title);
+  return '<div class="cardHead'+(long?' long':'')+'"><div class="row wordline">'+
+    button('word','<span class="num">'+esc(w.id)+'</span><span class="term">'+term+'</span><span class="read">'+rich(w.reading)+'</span>','word','aria-expanded="false"')+
     ib('star',rec.star?'お気に入りから外す':'お気に入りに追加','star','star'+(rec.star?' active':''))+ib('more','単語の設定')+
     '</div><div class="row sub"><span>'+esc(w.pos)+'</span><span class="grow"></span><span>間違い</span><div class="row step">'+
     button('minus',icon('minus'),'','aria-label="直近の間違いを取り消す" '+(!n?'disabled':''))+
@@ -177,7 +180,9 @@ function position(){
   return {id:list[current].id,offset:Math.round(nodes[current].getBoundingClientRect().top-topH),open:opened.has(list[current].id)};
 }
 function savePosition(){
-  if(!query&&!filter&&nodes.length)save('pos',position());
+  if(query)return;
+  if(filter)save('review',{filter,pos:position()});
+  else if(nodes.length)save('pos',position());
 }
 function go(pos,hold=true){
   let i=pos?list.findIndex(w=>w.id===pos.id):0;
@@ -281,7 +286,7 @@ function chapters(){
     'menu'+(active===w.chapter?' selected':''),'data-go="'+esc(w.id)+'"')).join('');
   sheet('章を移動',html||help('表示中の章はありません。'));
   const activeBtn=body.querySelector('.selected');
-  if(activeBtn)body.scrollTop=activeBtn.offsetTop-body.clientHeight/2;
+  if(activeBtn)body.scrollTop+=activeBtn.getBoundingClientRect().top-body.getBoundingClientRect().top+(activeBtn.offsetHeight-body.clientHeight)/2;
 }
 function filters(){
   const f=filter||{star:false,wrong:true,days:settings.days,min:settings.min};
@@ -308,7 +313,7 @@ function clearSearch(){
 }
 $('#q').oninput=()=>{
   const q=norm($('#q').value.trim());
-  if(q&&!query)searchStart=snapshot();
+  if(q&&!query){savePosition();searchStart=snapshot()}
   if(!q){
     query='';if(searchStart)restore(searchStart);
     searchStart=null;$('#clear').hidden=!$('#q').value;return;
@@ -321,7 +326,7 @@ $('#q').onkeydown=e=>{
 };
 function unfilter(){
   if(query)clearSearch();
-  if(filter){filter=null;restore(previous);previous=null}
+  if(filter){filter=null;save('review',null);restore(previous);previous=null;savePosition()}
   panel.close();
 }
 function applyFilter(){
@@ -330,13 +335,13 @@ function applyFilter(){
   }
   if(!on('wrong')&&!on('favorites'))return unfilter();
   if(query)clearSearch();
-  if(!filter)previous=snapshot();
+  if(!filter){savePosition();previous=snapshot()}
   if(on('wrong')){
     settings.days=Number($('#days').value);settings.min=Number($('#times').value);
     save('settings',settings);
   }
   filter={wrong:on('wrong'),star:on('favorites'),days:settings.days,min:settings.min};
-  panel.close();opened.clear();draw();
+  panel.close();opened.clear();draw();savePosition();
 }
 function more(){
   const w=card(focusId),r=record(focusId);
@@ -443,9 +448,13 @@ function validate(data){
     }
   }
   if(!data.assets||Object.values(data.assets).some(v=>!str(v)||!/^data:image\/(svg\+xml|png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(v)))throw Error();
+  for(const s of [data.study?.settings,data.study?.review?.filter]){
+    if(s&&(!Number.isInteger(s.days)||s.days<0||s.days>9999||!Number.isInteger(s.min)||s.min<1||s.min>9999))throw Error();
+  }
 }
 function exportBook(){
-  const study={records,settings,pos:query?searchStart?.pos:filter?previous?.pos:position()};
+  const here=query?searchStart?.pos:position();
+  const study={records,settings,pos:filter?previous?.pos:here,review:filter?{filter,pos:here}:null};
   const file=new Blob([JSON.stringify({...deck,study})],{type:'application/json'});
   const a=document.createElement('a');
   a.href=URL.createObjectURL(file);a.download='kobun-backup-'+new Date().toISOString().slice(0,10)+'.json';
@@ -464,7 +473,7 @@ $('#file').onchange=async e=>{
     await storeDeck(book);personal=true;
     if(study){
       for(const w of book.cards)save('rec:'+w.id,study.records?.[w.id]||{});
-      save('settings',study.settings);save('pos',study.pos);
+      save('settings',study.settings);save('pos',study.pos);save('review',study.review||null);
     }
     panel.close();start(book);toast(book.cards.length+'件を読み込みました');
   }catch{alert('読み込めませんでした。端末の空き容量とSafariの保存設定を確認してください。')}
@@ -479,6 +488,7 @@ document.addEventListener('click',e=>{
     case 'chapters':chapters();break;
     case 'jump':
       panel.close();$('#q').value=query='';filter=previous=searchStart=null;
+      save('review',null);
       opened.clear();draw({id:b.dataset.go,offset:13,open:false});savePosition();break;
     case 'clear':clearSearch();break;
     case 'filter':filters();break;
@@ -550,6 +560,13 @@ function start(book){
   $('#q').value=query='';filter=previous=searchStart=null;
   opened.clear();current=0;
   const pos=load('pos',null);
+  const review=load('review',null);
+  if(review?.filter){
+    previous={pos,open:new Set()};
+    filter=review.filter;
+    draw(review.pos);
+    return;
+  }
   if(!personal&&!pos)opened.add(deck.cards[0].id);
   draw(pos);
 }
