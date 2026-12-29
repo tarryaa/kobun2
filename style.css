@@ -50,11 +50,20 @@ h1{font:bold 21px/1.4 var(--mincho);letter-spacing:.055em}
 #bar{background:var(--ink);height:100%;transition:width .15s ease-out}
 #context{margin-top:12px;gap:8px;color:var(--gray);font-size:13px}
 #context button{color:var(--ink);white-space:nowrap}
+#guide{
+ position:fixed;z-index:3;left:0;right:0;max-width:802px;margin:auto;pointer-events:none;
+ height:1px;top:var(--guide-y);color:var(--gray);
+ background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 9px);
+ opacity:.57
+}
+#guide:before,#guide:after{content:"";position:absolute;top:-2px;width:5px;height:5px;border-radius:50%;background:currentColor}
+#guide:before{left:4px}#guide:after{right:4px}
+#lead{display:grid;place-items:center;overflow:hidden;color:var(--gray);font-size:13px}
+#lead span{transform:translateY(5px)}
 #cards{padding-top:13px}
 article{margin:0 0 13px;border:1px solid var(--line);border-radius:16px;background:var(--paper);box-shadow:0 2px 3px #1c263004;padding:0 17px;overflow-wrap:anywhere}
-.cardHead{position:sticky;top:var(--top);z-index:1;margin:0 -16px;padding:10px 16px 12px;background:var(--paper);border-radius:16px}
-article:not(.open) .cardHead{position:relative;top:auto}
-.open .cardHead{border-radius:16px 16px 0 0;box-shadow:0 6px 5px -5px var(--paper)}.open .cardHead:after{position:absolute;content:"";bottom:-1px;left:16px;right:16px;height:1px;background:var(--line)}
+.cardHead{position:relative;margin:0 -16px;padding:10px 16px 12px;background:var(--paper);border-radius:16px}
+.open .cardHead{border-radius:16px 16px 0 0}.open .cardHead:after{position:absolute;content:"";bottom:-1px;left:16px;right:16px;height:1px;background:var(--line)}
 .wordline{margin-right:-10px;align-items:flex-start}
 .word{flex:1;text-align:left;flex-wrap:wrap;justify-content:flex-start;gap:4px 12px;margin-right:4px}
 .num{border-radius:6px;background:var(--soft);color:var(--gray);font:650 13px/1.2 -apple-system,BlinkMacSystemFont,sans-serif;padding:5px 8px;letter-spacing:.045em}
@@ -65,14 +74,12 @@ article:not(.open) .cardHead{position:relative;top:auto}
 .wordline .icon+.icon{margin-left:-5px}
 .sub{min-height:40px;gap:10px;color:var(--gray);font-size:13px}
 .step{background:var(--paper);border-radius:10px;position:relative;min-width:125px}
-.step:before{position:absolute;inset:3px 0;border:1px solid var(--line);border-radius:10px;content:"";pointer-events:none}
+.step:before{position:absolute;inset:0;border:1px solid var(--line);border-radius:10px;content:"";pointer-events:none}
 .step button{width:44px;min-height:43px}
 .step button svg{width:17px}
 .step .count{font-weight:650;color:var(--ink);font-size:16px;position:relative;width:37px}
 .count:before{content:"";inset:11px 0;position:absolute;border-inline:1px solid var(--line)}
 .step .miss{color:var(--red)}
-.fold{color:var(--gray);display:flex;font-size:13px;align-items:center;justify-content:center;height:48px;gap:6px;border-top:1px solid var(--line)}
-.fold svg{width:16px}
 .content{font-size:var(--size);padding:17px 0 20px;line-height:1.85;letter-spacing:.015em}
 .content section+section{margin-top:20px}
 h3{color:var(--gray);font-size:.82em;letter-spacing:.12em;display:flex;align-items:center;gap:11px;margin-bottom:9px}
@@ -96,6 +103,7 @@ rt{font-size:.58em}
 aside{background:var(--tint);border-radius:9px;margin-top:12px;padding:12px 14px;font-size:.9em}
 .extra{font-size:.94em}
 #end{min-height:calc(100svh - var(--top) - 60px);text-align:center;font-size:14px;color:var(--gray);padding-top:24px}
+#guide:not([hidden]) + main #end{min-height:calc(100dvh - var(--guide-y) + 40px)}
 #end .outline{display:flex;margin:18px auto;background:var(--paper)}
 dialog{color:var(--ink);background:var(--paper);border:none;border-radius:22px;width:min(100%,540px);padding:0;max-height:92vh;max-height:92dvh;overflow:hidden}
 dialog::backdrop{background:#12171f60}
@@ -112,6 +120,13 @@ h2{font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .menu.selected svg{margin-left:auto}
 .menu.selected{font-weight:bold;background:var(--soft)}
 .option{display:flex;align-items:center;justify-content:space-between;min-height:51px;gap:10px;cursor:pointer}
+.guideSetting{border-top:1px solid var(--line);padding:13px 0 7px}
+.guideSetting label{display:flex;align-items:center;justify-content:space-between}
+.guideSetting output,.slider{font-size:13px;color:var(--gray)}
+.slider{gap:12px;margin:5px 0}
+#threshold{margin:0;height:42px;flex:1;accent-color:var(--ink);cursor:pointer}
+.miniPage{border:1.5px solid var(--quiet);border-radius:5px;position:relative;width:26px;height:40px;flex:none;margin-right:4px}
+.miniPage:before{content:"";position:absolute;left:2px;right:2px;top:var(--height);border-top:1.5px dashed var(--ink)}
 input[type=checkbox]{appearance:none;flex:none;display:block;width:45px;height:27px;border-radius:25px;background:#afb5bc;margin:0;padding:3px}
 input[type=checkbox]:checked{background:var(--ink)}
 input[type=checkbox]:before{content:"";display:block;width:21px;height:21px;border-radius:50%;background:var(--paper)}
@@ -142,10 +157,6 @@ input[type=number]{width:76px;display:inline-block;text-align:right;margin:0 8px
  .content>section+section{border-top:1px solid var(--line);padding-top:20px}
  .content h3{margin-top:4px;align-self:start}.content h3:after{display:none}
 }
-@media(prefers-reduced-motion:no-preference){
- .open .content{animation:show .18s ease-out}
- @keyframes show{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
-}
 select{font:inherit;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--paper)}
 @media(min-width:700px){.wordline .word{min-width:125px}.sub{min-width:266px}}
 .table{overflow-x:auto;margin-block:12px;max-width:100%;border-radius:8px;border:1px solid var(--line)}
@@ -174,5 +185,4 @@ aside .table{background:var(--paper)}
  .nav{gap:6px}.nav button{gap:4px}#progress{letter-spacing:0}
  #reveal[aria-pressed=true] svg{display:none}
 }
-@media(max-height:690px){.long.cardHead{position:relative;top:auto}}
-@media(max-height:520px){.brand{height:45px}.nav{height:43px}.cardHead{position:relative;top:auto}#end{min-height:90vh}}
+@media(max-height:520px){.brand{height:45px}.nav{height:43px}#end{min-height:90vh}}

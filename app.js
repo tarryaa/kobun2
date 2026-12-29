@@ -42,8 +42,12 @@ function toast(text) {
 // Separate the user's deck, large graphics and small, frequently changed study records.
 const prefix='kobun2:';
 let db,deck,records,settings,personal=false;
-let list=[],nodes=[],opened=new Set(),current=0,filter=null,previous=null,searchStart=null;
-let query='',topH=0,freezeAt=null,focusId,edited,anchor,dirty=false;
+let list=[],nodes=[],steps=[],openCount=0,current=0,filter=null,previous=null,searchStart=null;
+let query='',topH=0,focusId,edited,anchor,dirty=false;
+// A service worker update can deliver the previous HTML with the new script.
+$('#top').insertAdjacentHTML('afterend','<div id="guide" aria-hidden="true" hidden></div>');
+$('#cards').insertAdjacentHTML('beforebegin','<div id="lead" hidden><span>上にスワイプして答えを表示</span></div>');
+const guide=$('#guide'),lead=$('#lead');
 const storageKey=k=>prefix+(personal?'book:':'sample:')+k;
 function load(k,initial){
   try{return JSON.parse(localStorage.getItem(storageKey(k)))??initial}catch{return initial}
@@ -136,14 +140,12 @@ function heading(w){
 }
 function reveal(el,yes){
   const id=el.dataset.id;
-  if(yes)opened.add(id);else opened.delete(id);
+  if(el===nodes[0])lead.style.visibility=yes?'hidden':'';
   el.classList.toggle('open',yes);
   el.querySelector('.word').setAttribute('aria-expanded',yes);
   const body=el.querySelector('.content');
   if(yes&&!body.hasChildNodes())body.innerHTML=contents(card(id),record(id));
   body.hidden=!yes||!body.hasChildNodes();
-  const hint=el.querySelector('.fold');
-  if(hint)hint.hidden=yes;
 }
 const norm=s=>s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt()-96));
 function matches(w){
@@ -174,89 +176,122 @@ function applyView(){
 function measure(){
   topH=$('#top').offsetHeight;
   document.documentElement.style.setProperty('--top',topH+'px');
+  guide.hidden=lead.hidden=settings.all||!steps.length;
+  if(guide.hidden)return;
+  const y=topH+Math.round((innerHeight-topH)*settings.threshold/100);
+  document.documentElement.style.setProperty('--guide-y',y+'px');
+  // Leave room to cross in both directions even for the very first word.
+  const firstBottom=steps[0].getBoundingClientRect().bottom+scrollY-lead.offsetHeight;
+  const space=Math.max(0,Math.round(y+46-firstBottom));
+  lead.style.height=space+'px';
+  lead.firstElementChild.hidden=space<48;
+}
+function resizeStudy(){
+  if(!settings)return;
+  const oldHeight=lead.offsetHeight,oldY=scrollY;
+  measure();
+  if(oldY>0&&lead.offsetHeight!==oldHeight)window.scrollTo(0,oldY+lead.offsetHeight-oldHeight);
+  syncAnswers();
+  updateProgress();
 }
 function position(){
   if(!nodes[current])return null;
-  return {id:list[current].id,offset:Math.round(nodes[current].getBoundingClientRect().top-topH),open:opened.has(list[current].id)};
+  return {id:list[current].id,offset:Math.round(nodes[current].getBoundingClientRect().top-topH),open:nodes[current].classList.contains('open')};
 }
 function savePosition(){
   if(query)return;
   if(filter)save('review',{filter,pos:position()});
   else if(nodes.length)save('pos',position());
 }
-function go(pos,hold=true){
+// In automatic mode precisely the cards whose controls have passed the line are open.
+function setPrefix(count){
+  while(openCount>count)reveal(nodes[--openCount],false);
+  while(openCount<count)reveal(nodes[openCount++],true);
+}
+function syncAnswers(){
+  if(guide.hidden)return;
+  const line=guide.getBoundingClientRect().top;
+  // Closing a card never moves the buttons of an earlier one. Read first, then close.
+  let count=openCount;
+  while(count>0&&steps[count-1].getBoundingClientRect().bottom>line)count--;
+  setPrefix(count);
+  // Expanding a card moves the following controls, so measure each after expansion.
+  while(openCount<steps.length&&steps[openCount].getBoundingClientRect().bottom<=line){
+    setPrefix(openCount+1);
+  }
+}
+function go(pos,redraw=false){
   let i=pos?list.findIndex(w=>w.id===pos.id):0;
   if(i<0)i=Math.min(current,list.length-1);
   current=Math.max(0,i);
   const el=nodes[current];
-  if(el && pos?.id===el.dataset.id && pos.open)reveal(el,true);
-  const y=el&&pos ? el.getBoundingClientRect().top+scrollY-topH-(pos.id===el.dataset.id?pos.offset:12):0;
+  const same=el&&pos?.id===el.dataset.id;
+  setPrefix(settings.all?nodes.length:current+Number(!!(same&&pos.open)));
+  if(redraw)measure();
+  const offset=same&&Number.isFinite(pos.offset)?pos.offset:13;
+  let y=el&&pos ? el.getBoundingClientRect().top+scrollY-topH-offset:0;
+  if(el&&!guide.hidden&&pos?.align){
+    const delta=steps[current].getBoundingClientRect().bottom-guide.getBoundingClientRect().top;
+    // On short screens and long entries, keep the entire new heading in view.
+    y=pos.open?scrollY+delta+1:Math.min(y,scrollY+delta-46);
+  }
   // WebKit can truncate fractional offsets. Round once to match position().
   window.scrollTo(0,Math.max(0,Math.round(y)));
-  freezeAt=hold?scrollY:null;
+  syncAnswers();
   updateProgress();
 }
 function updateProgress(){
-  if(nodes.length){
+  if(!nodes.length)current=0;
+  else if(!guide.hidden){
+    // The guide is either in the last open answer or at the following heading.
+    const inAnswer=openCount>0&&nodes[openCount-1].getBoundingClientRect().bottom>=guide.getBoundingClientRect().top;
+    current=inAnswer?openCount-1:Math.min(openCount,nodes.length-1);
+  }else{
+    const point=topH+22;
     let lo=0,hi=nodes.length-1;
     while(lo<hi){
       const mid=(lo+hi)>>1;
-      if(nodes[mid].getBoundingClientRect().bottom<topH+22)lo=mid+1;else hi=mid;
+      if(nodes[mid].getBoundingClientRect().bottom<point)lo=mid+1;else hi=mid;
     }
     current=lo;
-  }else current=0;
+  }
   const w=list[current]||deck.cards[0],n=nodes.length?current+1:0;
+  if(lastProgress?.n===n&&lastProgress.total===list.length&&lastProgress.chapter===w.chapter)return;
+  lastProgress={n,total:list.length,chapter:w.chapter};
   $('#chapter span').textContent=w.chapter;
   $('#progress').innerHTML='<b>'+n+'</b> / '+list.length;
   $('#bar').style.width=(list.length?n/list.length*100:0)+'%';
 }
 function draw(pos=null){
   applyView();
-  measure();
   list=deck.cards.map(w=>card(w.id)).filter(matches);
   $('#clear').hidden=!$('#q').value;
   const ctx=$('#context');
   ctx.hidden=!query&&!filter;
   ctx.innerHTML='<span>'+(query?'検索結果':filter?[filter.star?'お気に入り':'',filter.wrong?(filter.days?filter.days+'日以内':'全期間')+'・'+filter.min+'回以上':''].filter(Boolean).join(' / '):'')+'　'+list.length+'件</span><div class="grow"></div>'+
     button(query?'clear':'unfilter',query?'検索を終了':'絞り込みを解除');
-  const hint=pos?.id||list[0]?.id;
   $('#cards').innerHTML=list.map(w=>
-    '<article data-id="'+esc(w.id)+'">'+heading(w)+(w.id===hint&&!(record(w.id).noMean&&record(w.id).noNote&&record(w.id).noEx)?
-    '<div class="fold">'+icon('arrow')+'スクロールで答えを表示</div>':'')+'<div class="content" hidden></div></article>').join('');
+    '<article data-id="'+esc(w.id)+'">'+heading(w)+'<div class="content" hidden></div></article>').join('');
   nodes=$$('article');
-  nodes.forEach(el=>{if(settings.all||opened.has(el.dataset.id))reveal(el,true)});
+  steps=nodes.map(el=>el.querySelector('.step'));
+  openCount=0;
+  lead.style.visibility='';
   $('#end').innerHTML=nodes.length?'ここまでで'+nodes.length+'件です'+button('again','最初から復習','outline'):
     (query||filter?'一致する単語がありません':'すべての単語が非表示です')+
     button(query?'clear':filter?'unfilter':'hidden',query?'検索を終了':filter?'絞り込みを解除':'非表示の単語を管理','outline');
-  go(pos);
+  go(pos,true);
 }
-let frame=0,saveTimer;
+let lastProgress,saveTimer;
 function scrollStudy(){
-  frame=0;
   if(!nodes.length||$('#panel').open)return;
-  const before=current;
+  syncAnswers();
   updateProgress();
-  if(freezeAt!==null&&Math.abs(scrollY-freezeAt)<26)return;
-  freezeAt=null;
-  if(!settings.all){
-    const line=topH+(innerHeight-topH)*settings.threshold/100;
-    // Only expand the leading unseen entry, after the learner has scrolled.
-    for(let i=Math.min(before,current);i<list.length;i++){
-      const el=nodes[i],box=el.getBoundingClientRect();
-      if(box.top>line)break;
-      if(!opened.has(list[i].id)&&(box.bottom>topH || i===before&&current===before+1)){
-        reveal(el,true);
-        updateProgress();
-        break;
-      }
-    }
-  }
   clearTimeout(saveTimer);
   saveTimer=setTimeout(savePosition,140);
 }
 history.scrollRestoration='manual';
-addEventListener('scroll',()=>{if(!frame)frame=requestAnimationFrame(scrollStudy)},{passive:true});
-addEventListener('resize',measure);
+addEventListener('scroll',scrollStudy,{passive:true});
+addEventListener('resize',resizeStudy);
 addEventListener('pagehide',savePosition);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)savePosition()});
 
@@ -301,10 +336,9 @@ function filters(){
   $('#wrong').onchange();
 }
 function snapshot(){
-  return {pos:position(),open:new Set(opened)};
+  return {pos:position()};
 }
 function restore(s){
-  opened=s?.open||new Set();
   draw(s?.pos);
 }
 function clearSearch(){
@@ -319,7 +353,7 @@ $('#q').oninput=()=>{
     query='';if(searchStart)restore(searchStart);
     searchStart=null;$('#clear').hidden=!$('#q').value;return;
   }
-  query=q;opened.clear();draw();
+  query=q;draw();
 };
 $('#q').onkeydown=e=>{
   if(e.key==='Enter'&&!e.isComposing)e.target.blur();
@@ -342,7 +376,7 @@ function applyFilter(){
     save('settings',settings);
   }
   filter={wrong:on('wrong'),star:on('favorites'),days:settings.days,min:settings.min};
-  panel.close();opened.clear();draw();savePosition();
+  panel.close();draw();savePosition();
 }
 function more(){
   const w=card(focusId),r=record(focusId);
@@ -365,8 +399,9 @@ function preferences(){
   const hidden=deck.cards.filter(w=>record(w.id).hidden).length;
   sheet('設定',title('学習')+
     '<label class="option">文字の大きさ<select id="font">'+[[15,'小'],[16,'標準'],[18,'大'],[20,'特大']].map(([n,s])=>'<option value="'+n+'" '+(n===settings.size?'selected':'')+'>'+s+'</option>').join('')+'</select></label>'+
-    '<label class="option">答えが現れる位置<select id="threshold">'+[[58,'早め'],[36,'標準'],[19,'遅め']].map(([n,s])=>'<option value="'+n+'" '+(n===settings.threshold?'selected':'')+'>'+s+'</option>').join('')+'</select></label>'+
-    help('見出しが画面の下から上がると答えが現れます。見出しをタップして開閉することもできます。')+
+    '<div class="guideSetting"><label for="threshold">点線の高さ<output for="threshold" id="lineValue"></output></label>'+
+    '<div class="row slider"><span class="miniPage" aria-hidden="true"></span>上<input type="range" id="threshold" min="8" max="85" step="1" value="'+settings.threshold+'">下</div>'+
+    help('＋・−ボタンの下端が点線に重なると答えが開き、点線より下に戻ると閉じます。')+'</div>'+
     menu('hidden','hide','非表示の単語',hidden+'件')+title('教材・学習記録')+
     help((personal?'読み込み済み':'見本の単語')+'　'+deck.cards.length+'件')+
     menu('load','load','教材・バックアップを読み込む')+
@@ -374,7 +409,22 @@ function preferences(){
     help('学習記録や編集はこの端末のこのアプリ内に保存されます。Safariとホーム画面、ほかの端末との同期にはバックアップを使ってください。')+
     title('iPhoneで使うには')+help('Safariの共有メニューで「ホーム画面に追加」を選びます。追加したアイコンから開いて教材を読み込んでください。'));
   $('#font').onchange=()=>{settings.size=Number($('#font').value);save('settings',settings);draw(anchor)};
-  $('#threshold').onchange=()=>{settings.threshold=Number($('#threshold').value);save('settings',settings)};
+  const range=$('#threshold');
+  function previewLine(){
+    const value='上から '+range.value+'%';
+    $('#lineValue').textContent=value;
+    range.setAttribute('aria-valuetext',value);
+    $('.miniPage').style.setProperty('--height',range.value+'%');
+  }
+  previewLine();
+  range.oninput=()=>{
+    previewLine();
+    settings.threshold=range.valueAsNumber;
+    save('settings',settings);
+    resizeStudy();
+    anchor=position();
+    savePosition();
+  };
 }
 function hiddenList(){
   const hidden=deck.cards.filter(w=>record(w.id).hidden);
@@ -487,10 +537,14 @@ document.addEventListener('click',e=>{
   if(!panel.open)anchor=position();
   switch(a){
     case 'chapters':chapters();break;
-    case 'jump':
+    case 'jump':{
+      const resetList=query||filter;
       panel.close();$('#q').value=query='';filter=previous=searchStart=null;
       save('review',null);
-      opened.clear();draw({id:b.dataset.go,offset:13,open:false});savePosition();break;
+      const target={id:b.dataset.go,offset:13,open:false,align:true};
+      if(resetList||settings.all)draw(target);else go(target);
+      savePosition();break;
+    }
     case 'clear':clearSearch();break;
     case 'filter':filters();break;
     case 'unfilter':unfilter();break;
@@ -498,14 +552,14 @@ document.addEventListener('click',e=>{
     case 'theme':settings.dark=!settings.dark;save('settings',settings);applyView();break;
     case 'settings':preferences();break;
     case 'reveal':
-      settings.all=!settings.all;save('settings',settings);opened.clear();
-      draw(anchor?{...anchor,open:settings.all,offset:settings.all?anchor.offset:13}:null);
+      settings.all=!settings.all;save('settings',settings);
+      draw(anchor?{...anchor,open:settings.all,align:!settings.all}:null);
       savePosition();break;
-    case 'again':opened.clear();draw();savePosition();break;
+    case 'again':draw();savePosition();break;
     case 'word':
-      reveal(el,!opened.has(focusId));
-      if(el.getBoundingClientRect().top<topH)go({id:focusId,offset:10});
-      freezeAt=scrollY;savePosition();break;
+      if(settings.all)reveal(el,!el.classList.contains('open'));
+      else go({id:focusId,align:true,offset:13,open:!el.classList.contains('open')});
+      savePosition();break;
     case 'more':more();break;
     case 'star':{
       const star=!record(focusId).star;
@@ -557,18 +611,18 @@ function start(book){
   deck=book||{format:'kobun-v1',cards:sample,assets:{}};
   records=Object.create(null);
   for(const w of deck.cards)records[w.id]=load('rec:'+w.id,{});
-  settings={days:15,min:1,all:false,dark:matchMedia('(prefers-color-scheme: dark)').matches,size:16,threshold:36,...load('settings',{})};
+  settings={days:15,min:1,all:false,dark:matchMedia('(prefers-color-scheme: dark)').matches,size:16,threshold:22,...load('settings',{})};
+  if(!Number.isInteger(settings.threshold)||settings.threshold<8||settings.threshold>85)settings.threshold=22;
   $('#q').value=query='';filter=previous=searchStart=null;
-  opened.clear();current=0;
+  current=0;
   const pos=load('pos',null);
   const review=load('review',null);
   if(review?.filter){
-    previous={pos,open:new Set()};
+    previous={pos};
     filter=review.filter;
     draw(review.pos);
     return;
   }
-  if(!personal&&!pos)opened.add(deck.cards[0].id);
   draw(pos);
 }
 database().then(start).catch(()=>{start(null);toast('端末の保存領域を開けません。見本を表示します。')});
