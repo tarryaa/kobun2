@@ -1,4 +1,4 @@
-const version='kobun2-v5';
+const version='kobun2-v6';
 const files=['./','./index.html','./style.css','./demo.js','./app.js','./manifest.webmanifest','./icon.svg','./apple-touch-icon.png','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(version);

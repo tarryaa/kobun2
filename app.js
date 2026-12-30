@@ -86,10 +86,18 @@ const byId=id=>deck.cards.find(w=>w.id===id);
 const card=id=>({...byId(id),...record(id).edit});
 const errors=id=>record(id).errors||[];
 const clean=s=>s.replace(/[{}*]/g,'').replace(/｜(.+?)《.+?》/g,'$1');
+// Match the outer span first. Each span may contain complete pairs of the
+// other style, including at either end where the delimiters form ***.
+const markerSpan=/\*\*((?:[^*\n]|\*[^*\n]+\*)+)\*\*/;
+const boldSpan=/\*((?:[^*\n]|\*\*[^*\n]+\*\*)+)\*/;
+const emphasis=new RegExp(markerSpan.source+'|'+boldSpan.source,'g');
+function formatEmphasis(_,marked,bold){
+  if(marked!==undefined)return '<mark>'+marked.replace(/\*([^*]+)\*/g,'<strong>$1</strong>')+'</mark>';
+  return '<strong>'+bold.replace(/\*\*([^*]+)\*\*/g,'<mark>$1</mark>')+'</strong>';
+}
 function rich(s){
   return esc(s).replace(/｜([^｜《\n]+)《([^》\n]+)》/g,'<ruby>$1<rt>$2</rt></ruby>')
-    .replace(/\*\*([^*\n]+)\*\*/g,'<mark>$1</mark>')
-    .replace(/\*([^*\n]+)\*/g,'<strong>$1</strong>')
+    .replace(emphasis,formatEmphasis)
     .replace(/\{([^{}\n]+)\}/g,'<span class="red">$1</span>');
 }
 function paragraph(text){
@@ -443,7 +451,7 @@ let activeText;
 function editor(w){
   activeText=null;
   edited=structuredClone(w);
-  sheet('内容を編集',help('文字を選んで下のボタンで装飾できます。*太字*、**マーカー**、{赤字} の入力も使えます。')+
+  sheet('内容を編集',help('文字を選んで下のボタンで装飾できます。*太字*、**マーカー**、{赤字} は手入力もでき、太字とマーカーは重ねて使えます。')+
     '<div class="row tools">'+secondary('bold','太字')+secondary('marker','<mark>マーカー</mark>')+secondary('red','<span class="red">赤字</span>')+'</div>'+
     field('単語','title',w.title)+'<div class="row split">'+field('読み・表記','reading',w.reading)+field('活用・品詞','pos',w.pos)+'</div>'+
     field('訳（意味ごとに改行）','meanings',w.meanings,4)+field('解説','explanation',w.explanation,7)+field('関連語','related',w.related,2)+
