@@ -89,6 +89,7 @@ h3:after{content:"";height:1px;flex:1;background:var(--line)}
 .sense+.sense{margin-top:6px}
 .badge{display:inline-grid;place-items:center;min-width:1.58em;height:1.58em;line-height:1;border-radius:50%;font-size:.76em;font-weight:600;background:var(--soft);color:var(--gray);flex:none;letter-spacing:0}
 .red{color:var(--red);font-weight:650}
+strong{font-weight:800;-webkit-text-stroke:.25px currentColor}
 mark{color:inherit;background:linear-gradient(transparent 50%,#ffad4299 50% 93%,transparent 93%)}
 .content p+p{margin-top:.55em}
 .content img{display:block;margin:1em auto;width:100%;max-width:390px;border-radius:10px;aspect-ratio:var(--ratio, 5/3);object-fit:contain}
