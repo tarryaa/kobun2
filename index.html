@@ -27,8 +27,16 @@
       <button class="icon" data-act="settings" aria-label="設定" data-icon="gear"></button>
     </div>
     <div class="row find">
-      <label class="search row"><i data-icon="search"></i><input type="search" id="q" enterkeyhint="search" autocomplete="off" placeholder="見出し・訳を検索" aria-label="見出し・訳を検索"><button id="clear" class="icon" data-icon="x" data-act="clear" aria-label="検索を終了" hidden></button></label>
-      <button class="outline" data-act="filter" id="filter"><i data-icon="filter"></i>絞り込み</button>
+      <div class="row searchModes" role="group" aria-label="検索対象">
+        <button type="button" data-act="searchMode" data-mode="word" aria-pressed="true">単語</button>
+        <button type="button" data-act="searchMode" data-mode="meaning" aria-pressed="false">訳</button>
+      </div>
+      <div class="search row">
+        <i data-icon="search" aria-hidden="true"></i>
+        <input type="search" id="q" enterkeyhint="search" autocomplete="off" placeholder="単語を検索" aria-label="単語を検索">
+        <button id="clear" class="icon" data-icon="x" data-act="clear" aria-label="検索を終了" hidden></button>
+      </div>
+      <button class="outline" data-act="filter" id="filter" aria-label="絞り込み"><i data-icon="filter"></i><span class="filterLabel">絞り込み</span></button>
     </div>
     <div class="row nav">
       <button id="chapter" data-act="chapters"><i data-icon="list"></i><span></span><i data-icon="down"></i></button>

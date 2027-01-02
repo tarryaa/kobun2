@@ -171,7 +171,8 @@ function omitNotes(text){
   return text;
 }
 function searchKeys(w){
-  return [w.title,w.reading,...w.meanings.split('\n')].flatMap(field=>{
+  const fields=settings.searchMode==='meaning'?w.meanings.split('\n'):[w.title,w.reading];
+  return fields.flatMap(field=>{
     const text=normalizeSearch(field);
     return [text,omitNotes(text)].map(s=>stripBrackets(s).replace(/\s+/g,''));
   });
@@ -188,6 +189,14 @@ function matches(w){
   const keys=searchKeys(w);
   return query.split(/\s+/).every(term=>keys.some(key=>key.includes(term)));
 }
+function updateSearchMode(){
+  const label=settings.searchMode==='meaning'?'訳を検索':'単語を検索';
+  $('#q').placeholder=label;
+  $('#q').setAttribute('aria-label',label);
+  for(const button of $$('[data-act=searchMode]')){
+    button.setAttribute('aria-pressed',button.dataset.mode===settings.searchMode);
+  }
+}
 function applyView(){
   const theme=settings.dark?'dark':'light';
   document.documentElement.dataset.theme=theme;
@@ -199,6 +208,7 @@ function applyView(){
   $('#reveal').innerHTML=settings.all?icon('auto')+'自動表示に戻す':icon('eye')+'すべて表示';
   $('#reveal').setAttribute('aria-pressed',settings.all);
   $('#filter').classList.toggle('activeBtn',!!filter);
+  updateSearchMode();
 }
 function measure(){
   topH=$('#top').offsetHeight;
@@ -572,6 +582,13 @@ document.addEventListener('click',e=>{
       if(resetList||settings.all)draw(target);else go(target);
       savePosition();break;
     }
+    case 'searchMode':
+      if(settings.searchMode===b.dataset.mode)break;
+      settings.searchMode=b.dataset.mode;
+      save('settings',settings);
+      if(query)draw();
+      else updateSearchMode();
+      break;
     case 'clear':clearSearch();break;
     case 'filter':filters();break;
     case 'unfilter':unfilter();break;
@@ -640,6 +657,7 @@ function start(book){
   for(const w of deck.cards)records[w.id]=load('rec:'+w.id,{});
   settings={days:15,min:1,all:false,dark:matchMedia('(prefers-color-scheme: dark)').matches,size:16,threshold:22,...load('settings',{})};
   if(!Number.isInteger(settings.threshold)||settings.threshold<8||settings.threshold>85)settings.threshold=22;
+  if(settings.searchMode!=='meaning')settings.searchMode='word';
   $('#q').value=query='';filter=previous=searchStart=null;
   current=0;
   const pos=load('pos',null);
