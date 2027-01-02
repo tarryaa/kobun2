@@ -155,7 +155,27 @@ function reveal(el,yes){
   if(yes&&!body.hasChildNodes())body.innerHTML=contents(card(id),record(id));
   body.hidden=!yes||!body.hasChildNodes();
 }
-const norm=s=>s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt()-96));
+function normalizeSearch(text){
+  return clean(text).normalize('NFKC')
+    .toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt()-96));
+}
+const stripBrackets=text=>text.replace(/[\p{Ps}\p{Pe}\p{Pi}\p{Pf}]/gu,'');
+const optionalNote=/\([^()]*\)|\[[^[\]]*\]|〔[^〔〕]*〕|【[^【】]*】|〈[^〈〉]*〉|《[^《》]*》/g;
+function omitNotes(text){
+  // Remove complete bracketed notes from the inside out, leaving unmatched text alone.
+  let previous;
+  do{
+    previous=text;
+    text=text.replace(optionalNote,'');
+  }while(text!==previous);
+  return text;
+}
+function searchKeys(w){
+  return [w.title,w.reading,...w.meanings.split('\n')].flatMap(field=>{
+    const text=normalizeSearch(field);
+    return [text,omitNotes(text)].map(s=>stripBrackets(s).replace(/\s+/g,''));
+  });
+}
 function matches(w){
   const r=record(w.id);
   if(r.hidden || (filter?.star&&!r.star))return false;
@@ -165,9 +185,8 @@ function matches(w){
     if(errors(w.id).filter(t=>!filter.days||t>=from.getTime()).length<filter.min)return false;
   }
   if(!query)return true;
-  const combined=norm([w.id,w.title,w.reading,w.pos,w.chapter,w.meanings,w.explanation,w.related,
-    ...w.examples.flatMap(ex=>[ex.jp,ex.translation,ex.note,ex.source])].join(' ').replace(/[{}*｜《》]/g,''));
-  return query.split(/\s+/).every(x=>combined.includes(x));
+  const keys=searchKeys(w);
+  return query.split(/\s+/).every(term=>keys.some(key=>key.includes(term)));
 }
 function applyView(){
   const theme=settings.dark?'dark':'light';
@@ -355,7 +374,7 @@ function clearSearch(){
   searchStart=null;
 }
 $('#q').oninput=()=>{
-  const q=norm($('#q').value.trim());
+  const q=stripBrackets(normalizeSearch($('#q').value)).trim();
   if(q&&!query){savePosition();searchStart=snapshot()}
   if(!q){
     query='';if(searchStart)restore(searchStart);
